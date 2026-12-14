@@ -126,6 +126,82 @@ def test_transfer_idempotent_and_exact(client):
     assert before - after == Decimal("12.34")
 
 
+def _acct(c, email, bank):
+    login(c, email)
+    return next(a for a in c.get("/api/me/accounts").json() if bank in a["bank_name"])
+
+
+def test_scheduled_payment_customer_flow(client):
+    """Create -> list -> duplicate refused -> pause/resume -> runner pays it -> pause again."""
+    from datetime import date, timedelta
+    maya = client.get("/api/me/accounts").json() if login(client, "maya.rafiq@demo.invalid") else None
+    src = next(a for a in maya if Decimal(a["balance"]) > 1000)
+    noor_no = _acct(client, "noor.siddiqui@demo.invalid", "Habib")["account_number"]
+    login(client, "maya.rafiq@demo.invalid")
+    amt = f"{5 + uuid.uuid4().int % 90}.{uuid.uuid4().int % 90 + 10}"
+    body = {"from_id": src["account_id"], "to_number": noor_no, "amount": amt, "frequency": "weekly", "start": date.today().isoformat()}
+
+    r = client.post("/api/me/scheduled", json=body, headers=H)
+    assert r.status_code == 201, r.text
+    sid = r.json()["schedule_id"]
+    assert r.json()["frequency"] == "WEEKLY"
+
+    mine = {x["schedule_id"]: x for x in client.get("/api/me/scheduled").json()}
+    assert mine[sid]["is_active"] == 1 and mine[sid]["amount"] == amt and mine[sid]["payee_name"] == "Noor S."
+    assert client.post("/api/me/scheduled", json=body, headers=H).status_code == 422          # identical active one
+
+    # another customer cannot see or change it
+    login(client, "omar.shah@demo.invalid")
+    assert sid not in [x["schedule_id"] for x in client.get("/api/me/scheduled").json()]
+    assert client.post(f"/api/me/scheduled/{sid}/pause", headers=H).status_code == 422
+    login(client, "maya.rafiq@demo.invalid")
+
+    # paused: the runner must skip it
+    assert client.post(f"/api/me/scheduled/{sid}/pause", headers=H).json()["is_active"] in (0, False)
+    login(client, "admin@ledgercore.pk", ADMIN_PW)
+    assert client.post("/api/admin/scheduled/run", headers=H).status_code == 200
+    login(client, "maya.rafiq@demo.invalid")
+    before = Decimal(next(a for a in client.get("/api/me/accounts").json() if a["account_id"] == src["account_id"])["balance"])
+
+    # resumed with a date in the past -> brought forward, still due today, so the runner pays once
+    client.post(f"/api/me/scheduled/{sid}/resume", headers=H)
+    login(client, "admin@ledgercore.pk", ADMIN_PW)
+    assert client.post("/api/admin/scheduled/run", headers=H).status_code == 200
+    login(client, "maya.rafiq@demo.invalid")
+    after = Decimal(next(a for a in client.get("/api/me/accounts").json() if a["account_id"] == src["account_id"])["balance"])
+    assert before - after == Decimal(amt)
+    row = next(x for x in client.get("/api/me/scheduled").json() if x["schedule_id"] == sid)
+    assert row["next_run_at"][:10] == (date.today() + timedelta(days=7)).isoformat()
+    client.post(f"/api/me/scheduled/{sid}/pause", headers=H)                                    # tidy up
+
+
+def test_scheduled_payment_rules(client):
+    from datetime import date, timedelta
+    login(client, "maya.rafiq@demo.invalid")
+    src = next(a for a in client.get("/api/me/accounts").json() if a["bank_name"].startswith("Habib"))
+    omar_no = _acct(client, "omar.shah@demo.invalid", "Muslim")["account_number"]
+    login(client, "maya.rafiq@demo.invalid")
+    good = {"from_id": src["account_id"], "to_number": "1" * 16, "amount": "10.00", "frequency": "MONTHLY", "start": date.today().isoformat()}
+    cases = [
+        {**good, "to_number": omar_no},                                                # other bank
+        {**good, "to_number": src["account_number"]},                                  # itself
+        {**good, "frequency": "yearly"},
+        {**good, "amount": 10.5},                                                      # float refused
+        {**good, "amount": "0"},
+        {**good, "start": (date.today() - timedelta(days=1)).isoformat()},             # past
+        {**good, "start": "not-a-date"},
+        {**good, "from_id": 999999},                                                   # not mine
+    ]
+    for c in cases:
+        assert client.post("/api/me/scheduled", json=c, headers=H).status_code == 422, c
+    assert client.post("/api/me/scheduled", json=good).status_code == 403              # CSRF header
+    assert client.post("/api/me/scheduled/999999/pause", headers=H).status_code == 422
+    assert client.post("/api/me/scheduled/1/delete", headers=H).status_code == 404
+    login(client, "admin@ledgercore.pk", ADMIN_PW)
+    assert client.get("/api/me/scheduled").status_code == 403
+    assert client.post("/api/me/scheduled", json=good, headers=H).status_code == 403
+
+
 def test_transfer_float_and_cap_refused(client):
     login(client, "maya.rafiq@demo.invalid")
     a = client.get("/api/me/accounts").json()[0]

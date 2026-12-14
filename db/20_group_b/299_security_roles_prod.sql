@@ -127,7 +127,7 @@ BEGIN
               'LEDGER_ENTRY','INTERBANK_TRANSFER','SCHEDULED_PAYMENT',
               'STATEMENT','STATEMENT_LINE','RECON_RUN','RECON_DISCREPANCY',
               'ACCOUNT_REQUEST','v_account_balance','v_my_accounts',
-              'v_my_ledger','v_my_account_requests'
+              'v_my_ledger','v_my_account_requests','v_my_scheduled_payments'
           );
     DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_done = TRUE;
 
@@ -167,7 +167,7 @@ BEGIN
         WHERE TABLE_SCHEMA = 'ledgercore'
           AND TABLE_NAME IN (
               'v_my_accounts','v_my_ledger','v_my_account_requests',
-              'BANK','ACCOUNT_TYPE'
+              'v_my_scheduled_payments','BANK','ACCOUNT_TYPE'
           );
     DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_done = TRUE;
 
@@ -251,7 +251,9 @@ BEGIN
                                'sp_submit_withdrawal_request',
                                'sp_request_account_closure',
                                'sp_request_account_unfreeze',
-                               'sp_cancel_account_request');
+                               'sp_cancel_account_request',
+                               'sp_schedule_payment',
+                               'sp_set_scheduled_payment_active');
     DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_done = TRUE;
 
     OPEN c;

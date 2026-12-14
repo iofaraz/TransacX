@@ -13,6 +13,7 @@ const OpenAccount = lazy(() => import("./routes/customer/OpenAccount"));
 const Send = lazy(() => import("./routes/customer/Send"));
 const Activity = lazy(() => import("./routes/customer/Activity"));
 const Requests = lazy(() => import("./routes/customer/Requests"));
+const MyScheduled = lazy(() => import("./routes/customer/Scheduled"));
 const AdminOverview = lazy(() => import("./routes/admin/Overview"));
 const Approvals = lazy(() => import("./routes/admin/Approvals"));
 const CashDesk = lazy(() => import("./routes/admin/CashDesk"));
@@ -114,6 +115,7 @@ export default function App() {
                 <Route path="/send" element={<Send />} />
                 <Route path="/activity" element={<Activity />} />
                 <Route path="/requests" element={<Requests />} />
+                <Route path="/scheduled" element={<MyScheduled />} />
                 <Route path="/dashboard" element={<Navigate to="/" replace />} />
                 <Route path="/signin" element={<Navigate to="/" replace />} />
                 <Route path="/register" element={<Navigate to="/" replace />} />
@@ -129,7 +131,7 @@ export default function App() {
 
 function isApplicationPath(path: string) {
   return path === "/" || path === "/dashboard" || path.startsWith("/admin/") || path === "/admin" ||
-    ["/accounts", "/open", "/send", "/activity", "/requests"].some((route) => path === route || path.startsWith(`${route}/`));
+    ["/accounts", "/open", "/send", "/activity", "/requests", "/scheduled"].some((route) => path === route || path.startsWith(`${route}/`));
 }
 
 function NoAccess({ admin }: { admin?: boolean }) {

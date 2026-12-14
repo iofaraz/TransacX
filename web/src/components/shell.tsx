@@ -97,6 +97,7 @@ function CustomerShell({ user, signOut, children }: { user: User; signOut: () =>
     { to: "/accounts", icon: <Wallet size={20} />, label: "Accounts" },
     { to: "/activity", icon: <ArrowLeftRight size={20} />, label: "Activity" },
     { to: "/requests", icon: <ClipboardList size={20} />, label: "Requests", count: pending },
+    { to: "/scheduled", icon: <CalendarClock size={20} />, label: "Scheduled" },
   ];
   const nav = <>{items.map((it) => <NavItem key={it.to} it={it} end={it.to === "/"} />)}</>;
   const primary = (

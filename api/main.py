@@ -387,6 +387,54 @@ def transfer(body: dict = Body(...), sess=Depends(require_customer)):
     return ok(run(sess, go), 201)
 
 
+FREQUENCIES = ("DAILY", "WEEKLY", "MONTHLY")
+
+
+@app.get("/api/me/scheduled")
+def my_scheduled(sess=Depends(require_customer)):
+    return ok(run(sess, lambda c: dbx.query(
+        c, "SELECT schedule_id, from_account_id, from_account, to_account, to_bank_code, payee_name, amount, frequency, "
+           "next_run_at, is_active FROM v_my_scheduled_payments ORDER BY is_active DESC, next_run_at, schedule_id")))
+
+
+@app.post("/api/me/scheduled")
+def create_scheduled(body: dict = Body(...), sess=Depends(require_customer)):
+    """Standing payment between two accounts of the SAME bank (what
+    sp_run_scheduled_payments can pay). The receiver is resolved by
+    sp_find_account, never taken from the browser."""
+    amount = parse_amount(body.get("amount"))
+    to_number = account_number(body.get("to_number"))
+    from_id = body_id(body, "from_id")
+    frequency = body_text(body, "frequency", 10).strip().upper()
+    if frequency not in FREQUENCIES:
+        raise HTTPException(422, {"code": "invalid", "message": "Frequency must be daily, weekly or monthly."})
+    start = parse_day(body.get("start"), "start")
+
+    def go(c):
+        mine = first(dbx.query(c, "SELECT account_id, account_number, bank_name FROM v_my_accounts WHERE account_id = %s", (from_id,)))
+        if not mine:
+            raise HTTPException(422, {"code": "rule", "message": "You can only use your own accounts"})
+        if mine["account_number"] == to_number:
+            raise HTTPException(422, {"code": "rule", "message": "That is the account you are paying from."})
+        to = call1(c, "sp_find_account", to_number)
+        src_bank = first(dbx.query(c, "SELECT bank_id FROM BANK WHERE bank_name = %s", (mine["bank_name"],)))
+        if to.get("bank_id") != (src_bank or {}).get("bank_id"):
+            raise HTTPException(422, {"code": "rule", "message": "Scheduled payments can only go to accounts in the same bank."})
+        res = call1(c, "sp_schedule_payment", from_id, to["account_id"], amount, frequency, start)
+        res.update({"to_name": to.get("holder_name"), "to_bank": to.get("bank_code"), "amount": amount})
+        return res
+    return ok(run(sess, go), 201)
+
+
+@app.post("/api/me/scheduled/{schedule_id}/{action}")
+def set_scheduled(schedule_id: int, action: str, sess=Depends(require_customer)):
+    if action not in ("pause", "resume"):
+        raise HTTPException(404, {"code": "not_found", "message": "Unknown action."})
+    if not (0 < schedule_id <= 2_147_483_647):
+        raise HTTPException(422, {"code": "validation", "message": "schedule_id must be a positive integer."})
+    return ok(run(sess, lambda c: call1(c, "sp_set_scheduled_payment_active", schedule_id, 1 if action == "resume" else 0)))
+
+
 @app.get("/api/me/requests")
 def my_requests(sess=Depends(require_customer)):
     return ok(run(sess, lambda c: dbx.query(c, "SELECT request_id, account_id, account_number, request_type, amount, status, reason, "

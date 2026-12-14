@@ -41,6 +41,7 @@ SOURCE db/20_group_b/208_sp_generate_statement.sql;
 SOURCE db/20_group_b/209_sp_run_reconciliation.sql;
 SOURCE db/20_group_b/210_workflow_requests.sql;
 SOURCE db/20_group_b/211_qa_hardening.sql;
+SOURCE db/20_group_b/212_customer_scheduled_payments.sql;
 
 -- 6. Security roles must be applied after all application objects exist.
 SOURCE db/20_group_b/299_security_roles.sql;

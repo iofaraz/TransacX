@@ -71,6 +71,7 @@ export type User = { customer_id: number; full_name: string; role: "CUSTOMER" | 
 export type MyAccount = { account_id: number; account_number: string; bank_name: string; type_name: string; balance: Money; status: "ACTIVE" | "FROZEN" | "CLOSED"; opened_at: string };
 export type ActivityRow = { entry_id: number; posted_at: string; my_account_id: number; my_account: string; txn_id: number; txn_type: string; status: string; direction: "C" | "D"; amount: Money; is_new: number; title: string; state: string };
 export type MyRequest = { request_id: number; account_id: number; account_number: string; request_type: string; amount: Money | null; status: string; reason: string | null; requested_at: string; reviewed_at: string | null; txn_id: number | null; cancelled_at: string | null };
+export type MyScheduled = { schedule_id: number; from_account_id: number; from_account: string; to_account: string; to_bank_code: string; payee_name: string; amount: Money; frequency: "DAILY" | "WEEKLY" | "MONTHLY"; next_run_at: string; is_active: number };
 export type Bank = { bank_id: number; bank_name: string; bank_code: string };
 export type AccountType = { account_type_id: number; type_name: string; daily_limit: Money };
 export type Found = { account_id: number; account_number: string; bank_id: number; bank_code: string; bank_name: string; holder_name: string };

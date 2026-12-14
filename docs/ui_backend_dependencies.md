@@ -43,7 +43,7 @@ The API (`api/main.py`) holds one MySQL connection per signed-in browser, opened
 | Settings: edit banks, account types, daily limits | Read-only reference data | Procedures to manage `BANK` / `ACCOUNT_TYPE` |
 | Statement history (list of past statements) for customers | Customers can generate statements and download or print them | A `v_my_statements` view (customers cannot read `STATEMENT`). Every generation already persists a statement. |
 | Full transaction history beyond 200 lines on the customer Transactions page | The page shows the latest 200 lines (the cap in `sp_my_activity`); per-account date-range history is on Account details | A paged activity procedure |
-| Creating or editing scheduled payments | The admin list and "Pay due now" work | Procedures to create, pause or edit `SCHEDULED_PAYMENT` |
+| Customer scheduled payments (`/scheduled`) | Customers create, list, pause and resume standing payments (same bank only) via `GET/POST /api/me/scheduled`, `POST /api/me/scheduled/{id}/pause\|resume` | `db/20_group_b/212_customer_scheduled_payments.sql` (view + 2 procedures), then re-run `299_security_roles*.sql`. Editing amount/frequency is not offered; pause and create a new one |
 | Password reset / change password | Not shown | Procedures for password change and reset |
 | Recipient name before an inter-bank transfer | Shown as a masked name from `sp_find_account` | Nothing missing |
 | Settlement scoped to selected transfers | Not offered; the UI warns that settlement is global | A scoped settlement procedure, if wanted |
